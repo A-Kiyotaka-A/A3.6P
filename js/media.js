@@ -28,11 +28,12 @@ window.A36 = window.A36 || {};
     let im;
     try { im = await loadImg(source, true); }
     catch (e) {
-      try { im = await loadImg('https://images.weserv.nl/?url=' + encodeURIComponent(source.replace(/^https?:///, '')), true); }
+      try { im = await loadImg('https://images.weserv.nl/?url=' + encodeURIComponent(source.replace(/^https?:\/\//, '')), true); }
       catch (e2) { im = await loadImg(source, false); }
     }
     const c = document.createElement('canvas');
-    c.width = im.naturalWidth || im.width; c.height = im.naturalHeight || im.height;
+    c.width = im.naturalWidth || im.width;
+    c.height = im.naturalHeight || im.height;
     const g = c.getContext('2d');
     g.drawImage(im, 0, 0);
     try {
@@ -49,13 +50,16 @@ window.A36 = window.A36 || {};
       const x = c.width - bw, y = c.height - bh, r = Math.round(bh * 0.32);
       g.beginPath();
       g.moveTo(x + r, y);
-      g.lineTo(x + bw, y); g.lineTo(x + bw, y + bh); g.lineTo(x, y + bh); g.lineTo(x, y + r);
+      g.lineTo(x + bw, y);
+      g.lineTo(x + bw, y + bh);
+      g.lineTo(x, y + bh);
+      g.lineTo(x, y + r);
       g.quadraticCurveTo(x, y, x + r, y);
       g.closePath();
       g.fillStyle = '#000000';
       g.fill();
       g.drawImage(logo, x + pad, y + (bh - lh) / 2, lh, lh);
-      g.fillStyle = accent === '#ffffff' || accent === '#e8ecf2' ? '#ffffff' : accent;
+      g.fillStyle = (accent === '#ffffff' || accent === '#e8ecf2') ? '#ffffff' : accent;
       g.textBaseline = 'middle';
       g.fillText(text, x + pad + lh + pad * 0.6, y + bh / 2 + 1);
       return c.toDataURL('image/png');
@@ -65,7 +69,9 @@ window.A36 = window.A36 || {};
   }
 
   function open(src, type) {
-    overlay = el('studioOverlay'); canvas = el('studioCanvas'); video = el('studioVideo');
+    overlay = el('studioOverlay');
+    canvas = el('studioCanvas');
+    video = el('studioVideo');
     if (!overlay || !canvas) return;
     ctx = canvas.getContext('2d');
     mediaType = type || 'image';
@@ -91,7 +97,7 @@ window.A36 = window.A36 || {};
       ctx.drawImage(im, 0, 0);
       history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
       overlay.hidden = false; requestAnimationFrame(() => overlay.classList.add('open'));
-    }).catch(() => A36.toast && A36.toast('load failed', 'error'));
+    }).catch(() => { if (A36.toast) A36.toast('load failed', 'error'); });
   }
 
   function close() {
