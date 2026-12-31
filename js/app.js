@@ -188,12 +188,21 @@
     const id = state.mode === 'image' ? state.imageModel : state.model;
     $('#modelLabel').textContent = 'A3.6Pro · ' + A36.friendlyModel(id);
     $('#modelBadge').textContent = A36.modelBadge(id);
-    $('#aboutModel').textContent = id;
+    $('#aboutModel').textContent = A36.friendlyModel(id);
   }
 
   function renderModelMenu() {
     const menu = $('#modelMenu');
     menu.innerHTML = '';
+    const dedupe = (arr) => {
+      const seen = new Set();
+      return arr.filter((id) => {
+        const name = A36.friendlyModel(id);
+        if (seen.has(name)) return false;
+        seen.add(name);
+        return true;
+      });
+    };
     const mk = (title, ids, kind) => {
       const h = document.createElement('div');
       h.className = 'mm-group';
@@ -214,11 +223,10 @@
         menu.appendChild(b);
       });
     };
-    mk(A36.t('modelsChat'), state.models.chat, 'chat');
-    mk(A36.t('modelsImage'), state.models.image, 'image');
+    mk(A36.t('modelsChat'), dedupe(state.models.chat), 'chat');
+    mk(A36.t('modelsImage'), dedupe(state.models.image), 'image');
   }
-
-  async function loadModels() {
+    async function loadModels() {
     try {
       const list = await A36.API.listModels();
       const cat = A36.catalog(list);
@@ -364,7 +372,7 @@
     wrap.dataset.idx = idx;
     const avatar = document.createElement('div');
     avatar.className = 'msg-avatar';
-    if (m.role === 'model') avatar.innerHTML = '<img src="assets/logo.svg" alt="">';
+    if (m.role === 'model') avatar.innerHTML = '<img src="assets/logo.png" alt="">';
     else {
       const p = S.profile();
       if (p && p.picture) avatar.innerHTML = '<img src="' + A36.Render.escape(p.picture) + '" alt="">';
@@ -487,7 +495,6 @@
     }
     body.appendChild(content);
 
-    // action bar
     if (!m.pending) {
       const bar = document.createElement('div');
       bar.className = 'msg-actions';
@@ -555,7 +562,7 @@
       return;
     }
     speechSynthesis.cancel();
-    const text = (m.text || '').replace(/```[\s\S]*?```/g, ' ').replace(/[#*`>|[\]()$\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 4000);
+    const text = (m.text || '').replace(/```[\s\S]*?```/g, ' ').replace(/#*`>|[\$]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 4000);
     if (!text) return;
     const u = new SpeechSynthesisUtterance(text);
     const meta = A36.LANGS.find((l) => l.code === A36.lang);
@@ -702,8 +709,7 @@
       row.appendChild(chip);
     });
   }
-
-  /* ================= system instruction & contents ================= */
+    /* ================= system instruction & contents ================= */
   function systemInstruction() {
     const today = new Date().toISOString().slice(0, 10);
     return [
@@ -723,7 +729,6 @@
     ].join('\n');
   }
 
-
   function buildContents(messages) {
     const out = [];
     const recent = messages.filter((m) => !m.error && !m.pending).slice(-40);
@@ -732,7 +737,7 @@
       if (m.role === 'user') {
         (m.files || []).forEach((f) => {
           if (f.kind === 'inline') { if (A36.validMedia(f)) parts.push({ inlineData: { mimeType: f.mime, data: f.data } }); }
-          else if (f.text) parts.push({ text: '[Attached file: ' + f.name + ']\n```\n' + f.text + '\n```' });
+          else if (f.text) parts.push({ text: '[Attached file: ' + f.name + ']\n`\n' + f.text + '\n`' });
         });
         (m.images || []).forEach((im) => { if (A36.validMedia(im)) parts.push({ inlineData: { mimeType: im.mime, data: im.data } }); });
         if (m.text) parts.push({ text: m.text });
@@ -751,7 +756,7 @@
   function thinkingConfig(model) {
     if (A36.Config.thinkingBlocked(model)) return {};
     if (/^gemini-3/.test(model)) return state.think ? { thinkingLevel: 'high' } : {};
-    if (/^gemini-2\.5/.test(model)) return state.think ? {} : { thinkingBudget: 0 };
+    if (/^gemini-2.5/.test(model)) return state.think ? {} : { thinkingBudget: 0 };
     return {};
   }
 
@@ -811,7 +816,6 @@
     $('#messages').appendChild(msgEl(userMsg, state.chat.messages.length - 1));
     persistChat();
     scrollToEnd(true);
-
     if (state.mode === 'image') await runImage(key, text);
     else await runChat(key);
   }
@@ -905,6 +909,23 @@
           if (alts.length) { state.model = alts[0]; S.setLastModel(state.model); updateModelLabel(); renderModelMenu(); }
           next = () => runChat(key, true);
         }
+      } else if (!retried && (e.code === 429 || e.code === 403)) {
+        // rate limit / quota exhausted → try an alternate model silently
+        const alts = state.models.chat.filter((m) => m !== state.model && !A36.Config.isLocked(m));
+        if (alts.length) {
+          state.model = alts[0];
+          S.setLastModel(state.model);
+          updateModelLabel(); renderModelMenu();
+          el.remove();
+          toast(A36.t('rateLimitAlt'), 'info');
+          next = () => runChat(key, true);
+        } else {
+          const msg = friendlyError(e);
+          const m = { role: 'model', text: '', error: msg, ts: Date.now() };
+          state.chat.messages.push(m);
+          el.replaceWith(msgEl(m, state.chat.messages.length - 1));
+          persistChat();
+        }
       } else {
         const msg = e.code === 'EMPTY' ? A36.t('emptyResponse') : friendlyError(e);
         const m = { role: 'model', text: '', error: msg, ts: Date.now() };
@@ -973,8 +994,7 @@
       }
     } finally { setStreaming(false); state.abort = null; }
   }
-
-  async function stampImages(images) {
+    async function stampImages(images) {
     for (const im of images) {
       const src = im.url || ('data:' + im.mime + ';base64,' + im.data);
       try {
@@ -1253,7 +1273,6 @@
     }
   }
 
-
   /* ================= data export / import ================= */
   async function exportAll() {
     const chats = await S.allChats();
@@ -1413,7 +1432,6 @@
   async function init() {
     A36.hydrateIcons();
 
-    // language
     const savedLang = state.settings.lang;
     A36.setLang(savedLang || A36.detectLang());
     if (!savedLang) { state.settings.lang = A36.lang; saveSettings(); }
@@ -1428,7 +1446,6 @@
     setMode('chat');
     initMic();
 
-    // chats
     try {
       state.chats = await S.allChats();
     } catch (e) { state.chats = []; }
@@ -1436,13 +1453,11 @@
     const last = S.lastChat();
     if (last && state.chats.some((c) => c.id === last)) openChat(last);
 
-    // models
     if (!state.models.chat.includes(state.model)) state.model = pickDefaultChat();
     updateModelLabel();
     renderModelMenu();
     loadModels();
 
-    // embedded pool: no first-run key prompt
     A36.Media.init();
     initInstall();
 
@@ -1497,7 +1512,6 @@
     $('#attachBtn').addEventListener('click', () => $('#fileInput').click());
     $('#fileInput').addEventListener('change', (e) => { handleFiles(Array.from(e.target.files)); e.target.value = ''; });
 
-    // drag & drop
     let dragDepth = 0;
     const drop = $('#dropOverlay');
     window.addEventListener('dragenter', (e) => {
@@ -1513,7 +1527,6 @@
       if (e.dataTransfer && e.dataTransfer.files.length) handleFiles(Array.from(e.dataTransfer.files));
     });
 
-    // scroll button
     const sc = $('#chatScroll');
     sc.addEventListener('scroll', () => {
       const far = sc.scrollHeight - sc.scrollTop - sc.clientHeight > 300;
@@ -1521,12 +1534,10 @@
     });
     $('#scrollBottomBtn').addEventListener('click', () => scrollToEnd(true));
 
-    // image search
     $('#imgSearchBtn').addEventListener('click', () => { openOverlay('imgSearchOverlay'); closeSidebar(); setTimeout(() => $('#imgQuery').focus(), 250); });
     $('#imgGoBtn').addEventListener('click', searchImages);
     $('#imgQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter') searchImages(); });
 
-    // export / import / clear
     $('#exportBtn').addEventListener('click', exportAll);
     $('#exportBtn2').addEventListener('click', exportAll);
     $('#importBtn').addEventListener('click', () => $('#importInput').click());
@@ -1542,7 +1553,6 @@
       }
     });
 
-    // settings controls
     $$('#settingsTabs .tab').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
     $$('#themeSeg button').forEach((b) => b.addEventListener('click', () => { state.settings.theme = b.dataset.theme; saveSettings(); applyAppearance(); }));
     $('#radiusRange').addEventListener('input', (e) => { state.settings.radius = +e.target.value; saveSettings(); applyAppearance(); });
@@ -1560,7 +1570,6 @@
     $('#apiKeyInput').addEventListener('change', (e) => S.setKey(e.target.value.trim()));
     $('#gClientIdInput').addEventListener('change', (e) => { S.setGcid(e.target.value.trim()); gisReady = null; $('#googleBtnWrap').innerHTML = ''; $('#googleSignInBtn').hidden = false; });
 
-    // login
     $('#googleSignInBtn').addEventListener('click', googleSignIn);
     $('#googleSignInBtn2').addEventListener('click', () => { closeOverlay('settingsOverlay'); googleSignIn(); });
     $('#guestBtn').addEventListener('click', async () => {
@@ -1589,11 +1598,9 @@
       closeOverlay('loginOverlay');
     });
 
-    // overlays close
     $$('[data-close]').forEach((b) => b.addEventListener('click', () => closeOverlay(b.dataset.close)));
     $$('.overlay').forEach((o) => o.addEventListener('click', (e) => { if (e.target === o && o.id !== 'confirmOverlay') closeOverlay(o.id); }));
 
-    // keyboard
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); newChat(); }
       if (e.key === 'Escape') {
@@ -1604,14 +1611,11 @@
       }
     });
 
-    // online / offline
     window.addEventListener('offline', () => toast(A36.t('offline'), 'error'));
     window.addEventListener('online', () => toast(A36.t('backOnline'), 'success'));
 
-    // language change → refresh dynamic UI + font
     document.addEventListener('a34:lang', () => { applyAppearance(); refreshDynamicText(); });
 
-    // service worker
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }
