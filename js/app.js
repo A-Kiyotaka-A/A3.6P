@@ -910,7 +910,6 @@
           next = () => runChat(key, true);
         }
       } else if (!retried && (e.code === 429 || e.code === 403)) {
-        // rate limit / quota exhausted → try an alternate model silently
         const alts = state.models.chat.filter((m) => m !== state.model && !A36.Config.isLocked(m));
         if (alts.length) {
           state.model = alts[0];
@@ -1068,20 +1067,40 @@
     updateStats();
   }
 
+  let lastImageAt = 0;
+  const IMAGE_COOLDOWN = 45000;
+
   async function runPollinations(prompt) {
     const lastUser = state.chat.messages[state.chat.messages.length - 1];
     const hasImg = (lastUser.images || []).length || (lastUser.files || []).some((f) => f.kind === 'inline' && /^image\//.test(f.mime));
     if (hasImg) toast(A36.t('editNeedsGemini'), 'info');
     const el = pendingEl(A36.t('generating'));
+    const content = $('.msg-content', el);
+    content.insertAdjacentHTML('beforeend', '<div class="img-shimmer-skeleton"></div>');
+    const setLabel = (t) => { const l = $('.typing-label', el); if (l) l.textContent = t; };
     state.abort = new AbortController();
     setStreaming(true);
-    const setLabel = (t) => { const l = $('.typing-label', el); if (l) l.textContent = t; };
     try {
+      const wait = IMAGE_COOLDOWN - (Date.now() - lastImageAt);
+      if (wait > 0 && lastImageAt > 0) {
+        let left = Math.ceil(wait / 1000);
+        setLabel(A36.t('generating') + ' ' + left + 's');
+        await new Promise((resolve) => {
+          const iv = setInterval(() => {
+            left--;
+            if (state.abort.signal.aborted) { clearInterval(iv); resolve(); return; }
+            if (left <= 0) { clearInterval(iv); resolve(); }
+            else setLabel(A36.t('generating') + ' ' + left + 's');
+          }, 1000);
+          state.abort.signal.addEventListener('abort', () => { clearInterval(iv); resolve(); });
+        });
+        if (state.abort.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+      }
       let res;
       const pc = new AbortController();
       const onUserAbort = () => pc.abort();
       state.abort.signal.addEventListener('abort', onUserAbort);
-      const timer = setTimeout(() => pc.abort(), 25000);
+      const timer = setTimeout(() => pc.abort(), 60000);
       try {
         res = await A36.pollinationsImage(prompt || 'a beautiful luxurious image', state.aspect, pc.signal);
       } catch (e) {
@@ -1094,6 +1113,7 @@
         clearTimeout(timer);
         state.abort.signal.removeEventListener('abort', onUserAbort);
       }
+      lastImageAt = Date.now();
       await stampImages(res.images);
       const m = { role: 'model', text: res.text || '', images: res.images, ts: Date.now() };
       state.chat.messages.push(m);
@@ -1555,9 +1575,9 @@
 
     $$('#settingsTabs .tab').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
     $$('#themeSeg button').forEach((b) => b.addEventListener('click', () => { state.settings.theme = b.dataset.theme; saveSettings(); applyAppearance(); }));
-    $('#radiusRange').addEventListener('input', (e) => { state.settings.radius = +e.target.value; saveSettings(); applyAppearance(); });
-    $('#fsRange').addEventListener('input', (e) => { state.settings.fontSize = +e.target.value; saveSettings(); applyAppearance(); });
-    $('#fontSelect').addEventListener('change', (e) => { state.settings.font = e.target.value; saveSettings(); applyAppearance(); });
+    $('#radiusRange').addEventListener('input', (e) => { state.settings.radius = +e.value; saveSettings(); applyAppearance(); });
+    $('#fsRange').addEventListener('input', (e) => { state.settings.fontSize = +e.value; saveSettings(); applyAppearance(); });
+    $('#fontSelect').addEventListener('change', (e) => { state.settings.font = e.value; saveSettings(); applyAppearance(); });
     $('#radiusRange').value = state.settings.radius;
     $('#fsRange').value = state.settings.fontSize;
     $('#keyEye').addEventListener('click', () => {
@@ -1567,8 +1587,8 @@
       A36.setIcon($('#keyEye'), show ? 'eye-off' : 'eye');
     });
     $('#keyTestBtn').addEventListener('click', testKey);
-    $('#apiKeyInput').addEventListener('change', (e) => S.setKey(e.target.value.trim()));
-    $('#gClientIdInput').addEventListener('change', (e) => { S.setGcid(e.target.value.trim()); gisReady = null; $('#googleBtnWrap').innerHTML = ''; $('#googleSignInBtn').hidden = false; });
+    $('#apiKeyInput').addEventListener('change', (e) => S.setKey(e.value.trim()));
+    $('#gClientIdInput').addEventListener('change', (e) => { S.setGcid(e.value.trim()); gisReady = null; $('#googleBtnWrap').innerHTML = ''; $('#googleSignInBtn').hidden = false; });
 
     $('#googleSignInBtn').addEventListener('click', googleSignIn);
     $('#googleSignInBtn2').addEventListener('click', () => { closeOverlay('settingsOverlay'); googleSignIn(); });
@@ -1622,4 +1642,4 @@
   }
 
   document.addEventListener('DOMContentLoaded', init);
-})();
+})(); 
