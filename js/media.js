@@ -1,6 +1,5 @@
 /* A3.6Pro — full-screen Media Studio (brush/undo/high-res download/video) + flush corner brand watermark */
 window.A36 = window.A36 || {};
-
 (function () {
   let ctx = null, canvas = null, video = null, overlay = null;
   let brushOn = false, drawing = false, brushColor = '#3b82f6', history = [], mediaType = 'image';
@@ -29,7 +28,7 @@ window.A36 = window.A36 || {};
     let im;
     try { im = await loadImg(source, true); }
     catch (e) {
-      try { im = await loadImg('https://images.weserv.nl/?url=' + encodeURIComponent(source.replace(/^https?:\/\//, '')), true); }
+      try { im = await loadImg('https://images.weserv.nl/?url=' + encodeURIComponent(source.replace(/^https?:///, '')), true); }
       catch (e2) { im = await loadImg(source, false); }
     }
     const c = document.createElement('canvas');
@@ -39,12 +38,12 @@ window.A36 = window.A36 || {};
     try {
       const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ffffff';
       const logo = await loadImg('assets/logo.png', false);
-      const fs = Math.max(14, Math.round(c.height * 0.032));
+      const fs = Math.max(18, Math.round(c.height * 0.045));
       g.font = '700 ' + fs + 'px Inter, Cairo, sans-serif';
       const text = 'A3.6Pro';
       const tw = g.measureText(text).width;
       const pad = Math.round(fs * 0.62);
-      const lh = Math.round(fs * 1.35);
+      const lh = Math.round(fs * 1.45);
       const bw = Math.ceil(pad * 2 + lh + pad * 0.6 + tw);
       const bh = Math.ceil(lh + pad * 1.15);
       const x = c.width - bw, y = c.height - bh, r = Math.round(bh * 0.32);
@@ -104,8 +103,8 @@ window.A36 = window.A36 || {};
     canvas = el('studioCanvas');
     if (!canvas) return;
     ctx = canvas.getContext('2d');
-    el('studioClose').addEventListener('click', close);
     overlay = el('studioOverlay');
+    el('studioClose').addEventListener('click', close);
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
     el('studioBrushBtn').addEventListener('click', () => {
       if (mediaType === 'video') return;
