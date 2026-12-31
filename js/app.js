@@ -226,7 +226,8 @@
     mk(A36.t('modelsChat'), dedupe(state.models.chat), 'chat');
     mk(A36.t('modelsImage'), dedupe(state.models.image), 'image');
   }
-    async function loadModels() {
+
+  async function loadModels() {
     try {
       const list = await A36.API.listModels();
       const cat = A36.catalog(list);
@@ -709,7 +710,8 @@
       row.appendChild(chip);
     });
   }
-    /* ================= system instruction & contents ================= */
+
+  /* ================= system instruction & contents ================= */
   function systemInstruction() {
     const today = new Date().toISOString().slice(0, 10);
     return [
@@ -737,7 +739,7 @@
       if (m.role === 'user') {
         (m.files || []).forEach((f) => {
           if (f.kind === 'inline') { if (A36.validMedia(f)) parts.push({ inlineData: { mimeType: f.mime, data: f.data } }); }
-          else if (f.text) parts.push({ text: '[Attached file: ' + f.name + ']\n`\n' + f.text + '\n`' });
+          else if (f.text) parts.push({ text: '[Attached file: ' + f.name + ']\n```\n' + f.text + '\n```' });
         });
         (m.images || []).forEach((im) => { if (A36.validMedia(im)) parts.push({ inlineData: { mimeType: im.mime, data: im.data } }); });
         if (m.text) parts.push({ text: m.text });
@@ -993,7 +995,8 @@
       }
     } finally { setStreaming(false); state.abort = null; }
   }
-    async function stampImages(images) {
+
+  async function stampImages(images) {
     for (const im of images) {
       const src = im.url || ('data:' + im.mime + ';base64,' + im.data);
       try {
@@ -1540,7 +1543,7 @@
       }
     });
     window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) { drop.classList.remove('show'); setTimeout(() => { drop.hidden = true; }, 200); } });
-    window.addEventListener('dragover', (e) => e.preventDefault();
+    window.addEventListener('dragover', (e) => e.preventDefault());
     window.addEventListener('drop', (e) => {
       e.preventDefault();
       dragDepth = 0; drop.classList.remove('show'); drop.hidden = true;
