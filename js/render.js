@@ -7,7 +7,8 @@ window.A36 = window.A36 || {};
     if (_scripts[url]) return _scripts[url];
     _scripts[url] = new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = url; s.async = true;
+      s.src = url;
+      s.async = true;
       s.onload = () => resolve();
       s.onerror = () => { delete _scripts[url]; reject(new Error('load failed: ' + url)); };
       document.head.appendChild(s);
@@ -31,7 +32,6 @@ window.A36 = window.A36 || {};
       return DOMPurify.sanitize(raw, PURIFY_CFG);
     },
 
-    /* ==highlight== and [[framed note]] outside code spans/fences */
     inlineMarks(t) {
       const parts = String(t).split(/(```[\s\S]*?```|`[^`\n]*`)/g);
       return parts.map((seg, i) => (i % 2 ? seg : seg
@@ -40,7 +40,7 @@ window.A36 = window.A36 || {};
     },
 
     escape(s) {
-      return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      return String(s == null ? '' : '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     },
 
     _charts: new Map(),
@@ -49,13 +49,11 @@ window.A36 = window.A36 || {};
       A36.Render._charts.clear();
     },
 
-    /* Full post-processing of a finished model message container. */
     async finalize(container) {
-      // links: external, safe
       container.querySelectorAll('a[href]').forEach((a) => {
-        a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
       });
-      // tables: scroll wrapper
       container.querySelectorAll('table').forEach((t) => {
         if (t.parentElement && t.parentElement.classList.contains('table-wrap')) return;
         const w = document.createElement('div');
@@ -63,7 +61,6 @@ window.A36 = window.A36 || {};
         t.parentNode.insertBefore(w, t);
         w.appendChild(t);
       });
-      // code blocks
       const blocks = Array.from(container.querySelectorAll('pre > code'));
       const mermaidNodes = [];
       const chartJobs = [];
@@ -86,7 +83,6 @@ window.A36 = window.A36 || {};
           chartJobs.push({ box, src });
           continue;
         }
-        // highlight + copy header
         try { if (lang && hljs.getLanguage(lang)) hljs.highlightElement(code); else hljs.highlightElement(code); } catch (e) {}
         const wrap = document.createElement('div');
         wrap.className = 'code-wrap';
@@ -108,31 +104,27 @@ window.A36 = window.A36 || {};
         wrap.appendChild(head);
         wrap.appendChild(pre);
       }
-      // math
       try {
         renderMathInElement(container, {
           delimiters: [
             { left: '$$', right: '$$', display: true },
-            { left: '\\[', right: '\\]', display: true },
-            { left: '\\(', right: '\\)', display: false },
             { left: '$', right: '$', display: false }
           ],
           throwOnError: false,
           ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option']
         });
       } catch (e) {}
-      // images inside markdown → lightbox
       container.querySelectorAll('img').forEach((img) => {
         img.loading = 'lazy';
         img.addEventListener('click', () => A36.Media.open(img.src, 'image'));
       });
-      // mermaid (lazy)
       if (mermaidNodes.length) {
         try {
           await loadScript('https://cdn.jsdelivr.net/npm/mermaid@11.4.0/dist/mermaid.min.js');
           const dark = document.documentElement.dataset.theme !== 'light';
           mermaid.initialize({
-            startOnLoad: false, securityLevel: 'strict',
+            startOnLoad: false,
+            securityLevel: 'strict',
             theme: dark ? 'dark' : 'neutral',
             fontFamily: getComputedStyle(document.body).fontFamily
           });
@@ -151,7 +143,6 @@ window.A36 = window.A36 || {};
           mermaidNodes.forEach(({ box, src }) => { box.innerHTML = '<pre>' + A36.Render.escape(src) + '</pre>'; });
         }
       }
-      // charts (lazy)
       if (chartJobs.length) {
         try {
           await loadScript('https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js');
@@ -197,7 +188,6 @@ window.A36 = window.A36 || {};
           chartJobs.forEach(({ box, src }) => { box.innerHTML = '<pre>' + A36.Render.escape(src) + '</pre>'; });
         }
       }
-      // on-demand web photo galleries from [WIKI_IMG: ...] tags
       const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
       const nodes = [];
       while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -221,18 +211,20 @@ window.A36 = window.A36 || {};
             items.forEach((it) => {
               const fig = document.createElement('figure');
               const im = document.createElement('img');
-              im.src = it.thumb; im.loading = 'lazy'; im.alt = it.title || q;
+              im.src = it.thumb;
+              im.loading = 'lazy';
+              im.alt = it.title || q;
               im.addEventListener('click', () => A36.Media.open(it.full, 'image'));
               const cap = document.createElement('figcaption');
               cap.textContent = it.title || q;
-              fig.appendChild(im); fig.appendChild(cap);
+              fig.appendChild(im);
+              fig.appendChild(cap);
               gal.appendChild(fig);
             });
           } catch (e) {}
         }
         if (!gal.children.length) gal.remove();
       }
-      // charts & diagrams open in the Media Studio
       container.querySelectorAll('.chart-box canvas').forEach((cv) => {
         cv.style.cursor = 'zoom-in';
         cv.addEventListener('click', () => A36.Media.open(cv.toDataURL('image/png'), 'image'));
