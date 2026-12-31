@@ -23,7 +23,6 @@ window.A36 = window.A36 || {};
     });
   }
 
-  /* Draw the flush bottom-right jet-black badge with logo + wordmark in the active accent. */
   async function stamp(source) {
     let im;
     try { im = await loadImg(source, true); }
@@ -75,7 +74,9 @@ window.A36 = window.A36 || {};
     if (!overlay || !canvas) return;
     ctx = canvas.getContext('2d');
     mediaType = type || 'image';
-    brushOn = false; drawing = false; history = [];
+    brushOn = false;
+    drawing = false;
+    history = [];
     el('studioBrushBtn').classList.remove('active');
     el('studioBrushBar').hidden = true;
     el('studioUndo').hidden = true;
@@ -83,11 +84,16 @@ window.A36 = window.A36 || {};
       canvas.hidden = true;
       el('studioBrushBtn').hidden = true;
       el('studioDownload').hidden = true;
-      video.hidden = false; video.src = src; video.play().catch(() => {});
-      overlay.hidden = false; requestAnimationFrame(() => overlay.classList.add('open'));
+      video.hidden = false;
+      video.src = src;
+      video.play().catch(() => {});
+      overlay.hidden = false;
+      requestAnimationFrame(() => overlay.classList.add('open'));
       return;
     }
-    video.hidden = true; video.pause(); video.removeAttribute('src');
+    video.hidden = true;
+    video.pause();
+    video.removeAttribute('src');
     el('studioBrushBtn').hidden = false;
     el('studioDownload').hidden = false;
     canvas.hidden = false;
@@ -96,7 +102,8 @@ window.A36 = window.A36 || {};
       canvas.height = im.naturalHeight || 768;
       ctx.drawImage(im, 0, 0);
       history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
-      overlay.hidden = false; requestAnimationFrame(() => overlay.classList.add('open'));
+      overlay.hidden = false;
+      requestAnimationFrame(() => overlay.classList.add('open'));
     }).catch(() => { if (A36.toast) A36.toast('load failed', 'error'); });
   }
 
@@ -127,26 +134,32 @@ window.A36 = window.A36 || {};
       const a = document.createElement('a');
       a.href = canvas.toDataURL('image/png');
       a.download = 'A3.6Pro-' + Date.now() + '.png';
-      document.body.appendChild(a); a.click(); a.remove();
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
     });
     document.querySelectorAll('.brush-dot').forEach((d) => d.addEventListener('click', () => {
       document.querySelectorAll('.brush-dot').forEach((x) => x.classList.remove('active'));
-      d.classList.add('active'); brushColor = d.dataset.color;
+      d.classList.add('active');
+      brushColor = d.dataset.color;
     }));
     const start = (e) => {
       if (!brushOn) return;
       drawing = true;
       const p = coords(e);
-      ctx.beginPath(); ctx.moveTo(p.x, p.y);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
       ctx.strokeStyle = brushColor;
       ctx.lineWidth = Number(el('studioSize').value) * (canvas.width / 400);
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
     };
     const move = (e) => {
       if (!drawing || !brushOn) return;
       e.preventDefault();
       const p = coords(e);
-      ctx.lineTo(p.x, p.y); ctx.stroke();
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
     };
     const end = () => {
       if (!drawing) return;
