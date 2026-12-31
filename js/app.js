@@ -1540,7 +1540,7 @@
       }
     });
     window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) { drop.classList.remove('show'); setTimeout(() => { drop.hidden = true; }, 200); } });
-    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('dragover', (e) => e.preventDefault();
     window.addEventListener('drop', (e) => {
       e.preventDefault();
       dragDepth = 0; drop.classList.remove('show'); drop.hidden = true;
@@ -1575,9 +1575,9 @@
 
     $$('#settingsTabs .tab').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
     $$('#themeSeg button').forEach((b) => b.addEventListener('click', () => { state.settings.theme = b.dataset.theme; saveSettings(); applyAppearance(); }));
-    $('#radiusRange').addEventListener('input', (e) => { state.settings.radius = +e.value; saveSettings(); applyAppearance(); });
-    $('#fsRange').addEventListener('input', (e) => { state.settings.fontSize = +e.value; saveSettings(); applyAppearance(); });
-    $('#fontSelect').addEventListener('change', (e) => { state.settings.font = e.value; saveSettings(); applyAppearance(); });
+    $('#radiusRange').addEventListener('input', (e) => { state.settings.radius = +e.target.value; saveSettings(); applyAppearance(); });
+    $('#fsRange').addEventListener('input', (e) => { state.settings.fontSize = +e.target.value; saveSettings(); applyAppearance(); });
+    $('#fontSelect').addEventListener('change', (e) => { state.settings.font = e.target.value; saveSettings(); applyAppearance(); });
     $('#radiusRange').value = state.settings.radius;
     $('#fsRange').value = state.settings.fontSize;
     $('#keyEye').addEventListener('click', () => {
@@ -1587,8 +1587,8 @@
       A36.setIcon($('#keyEye'), show ? 'eye-off' : 'eye');
     });
     $('#keyTestBtn').addEventListener('click', testKey);
-    $('#apiKeyInput').addEventListener('change', (e) => S.setKey(e.value.trim()));
-    $('#gClientIdInput').addEventListener('change', (e) => { S.setGcid(e.value.trim()); gisReady = null; $('#googleBtnWrap').innerHTML = ''; $('#googleSignInBtn').hidden = false; });
+    $('#apiKeyInput').addEventListener('change', (e) => S.setKey(e.target.value.trim()));
+    $('#gClientIdInput').addEventListener('change', (e) => { S.setGcid(e.target.value.trim()); gisReady = null; $('#googleBtnWrap').innerHTML = ''; $('#googleSignInBtn').hidden = false; });
 
     $('#googleSignInBtn').addEventListener('click', googleSignIn);
     $('#googleSignInBtn2').addEventListener('click', () => { closeOverlay('settingsOverlay'); googleSignIn(); });
@@ -1642,4 +1642,4 @@
   }
 
   document.addEventListener('DOMContentLoaded', init);
-})(); 
+})();
