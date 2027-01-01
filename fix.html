@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html dir="rtl"><head><meta charset="utf-8"><title>A3.6Pro Fixer</title>
+<style>body{font-family:sans-serif;background:#111;color:#eee;padding:20px;max-width:900px;margin:auto}textarea{width:100%;height:140px;background:#000;color:#0f0;border:1px solid #333;font-size:12px;margin:6px 0}button{background:#fff;color:#000;border:0;padding:10px 18px;border-radius:8px;font-weight:700;cursor:pointer;margin:4px}h2{color:#9cf}#log{background:#000;border:1px solid #333;padding:10px;white-space:pre-wrap;font-size:12px;color:#8f8}</style>
+</head><body>
+<h2>أداة إصلاح A3.6Pro</h2>
+<p>الصق محتوى <b>app.js الأصلي النظيف</b> (من GitHub) ثم اضغط إصلاح.</p>
+<textarea id="in" placeholder="الصق app.js هنا..."></textarea>
+<button onclick="run()">إصلاح app.js</button>
+<button onclick="copyOut()">نسخ النتيجة</button>
+<h2>media.js (تكبير الشعار)</h2>
+<textarea id="in2" placeholder="الصق media.js هنا..."></textarea>
+<button onclick="run2()">إصلاح media.js</button>
+<button onclick="copyOut2()">نسخ النتيجة</button>
+<div id="out" style="display:none"><textarea id="outbox"></textarea></div>
+<pre id="log"></pre>
+<script>
+var log=document.getElementById('log');
+function L(m){log.textContent+=m+'\n';}
+function rep(s,a,b,tag){ if(s.indexOf(a)<0){L('⚠ لم يُعثر على: '+tag);return s;} L('✓ '+tag); return s.split(a).join(b); }
+function run(){
+  var s=document.getElementById('in').value;
+  if(!s){L('فارغ');return;}
+  log.textContent='';
+  // 1) اسم المحرك في حول
+  s=rep(s,"$('#aboutModel').textContent = id;","$('#aboutModel').textContent = A36.friendlyModel(id);","aboutModel");
+  // 2) dedupe النماذج
+  s=rep(s,"mk(A36.t('modelsChat'), state.models.chat, 'chat');","const dedupe=(arr)=>{const seen=new Set();return arr.filter((id)=>{const n=A36.friendlyModel(id);if(seen.has(n))return false;seen.add(n);return true;});};\n    mk(A36.t('modelsChat'), dedupe(state.models.chat), 'chat');","dedupe-chat");
+  s=rep(s,"mk(A36.t('modelsImage'), state.models.image, 'image');","mk(A36.t('modelsImage'), dedupe(state.models.image), 'image');","dedupe-image");
+  // 3) تبديل 429/403
+  var altBlock="} else if (!retried && (e.code === 429 || e.code === 403)) {\n        const alts = state.models.chat.filter((m) => m !== state.model && !A36.Config.isLocked(m));\n        if (alts.length) {\n          state.model = alts[0]; S.setLastModel(state.model);\n          updateModelLabel(); renderModelMenu(); el.remove();\n          toast(A36.t('rateLimitAlt'), 'info');\n          next = () => runChat(key, true);\n        } else {\n          const msg = friendlyError(e);\n          const m = { role: 'model', text: '', error: msg, ts: Date.now() };\n          state.chat.messages.push(m); el.replaceWith(msgEl(m, state.chat.messages.length - 1)); persistChat();\n        }\n      } else {\n        const msg = e.code === 'EMPTY' ? A36.t('emptyResponse') : friendlyError(e);";
+  s=rep(s,"} else {\n        const msg = e.code === 'EMPTY' ? A36.t('emptyResponse') : friendlyError(e);",altBlock,"429-403");
+  // 4) إزالة أنس من كل رد
+  s=rep(s,"'You are A3.6Pro, an advanced, elegant AI assistant independently created and developed by Anes Zedira (أنس زديرة).',","'You are A3.6Pro, an advanced, elegant AI assistant.',","sys1");
+  s=rep(s,"If asked who made you, answer: Anes Zedira.","Only if the user explicitly asks who created you, answer: Anes Zedira.","sys2");
+  // 5) cooldown + shimmer
+  s=rep(s,"const S = A36.Store;","const S = A36.Store;\n  let lastImageAt = 0; const IMAGE_COOLDOWN = 45000;","cooldown-var");
+  var oldP="if (hasImg) toast(A36.t('editNeedsGemini'), 'info');\n    const el = pendingEl(A36.t('generating'));\n    state.abort = new AbortController();\n    setStreaming(true);\n    const setLabel = (t) => { const l = $('.typing-label', el); if (l) l.textContent = t; };";
+  var newP="if (hasImg) toast(A36.t('editNeedsGemini'), 'info');\n    const el = pendingEl(A36.t('generating'));\n    $('.msg-content', el).insertAdjacentHTML('beforeend', '<div class=\"img-shimmer-skeleton\"></div>');\n    state.abort = new AbortController();\n    setStreaming(true);\n    const setLabel = (t) => { const l = $('.typing-label', el); if (l) l.textContent = t; };\n    const wait = IMAGE_COOLDOWN - (Date.now() - lastImageAt);\n    if (wait > 0 && lastImageAt > 0) { let left = Math.ceil(wait/1000); setLabel(A36.t('generating')+' '+left+'s'); await new Promise((res)=>{const iv=setInterval(()=>{left--;if(state.abort.signal.aborted){clearInterval(iv);res();return;}if(left<=0){clearInterval(iv);res();}else setLabel(A36.t('generating')+' '+left+'s');},1000);state.abort.signal.addEventListener('abort',()=>{clearInterval(iv);res();});}); if(state.abort.signal.aborted) throw Object.assign(new Error('aborted'),{name:'AbortError'}); }";
+  s=rep(s,oldP,newP,"cooldown-shimmer");
+  s=rep(s,"      await stampImages(res.images);","      lastImageAt = Date.now();\n      await stampImages(res.images);","cooldown-set");
+  document.getElementById('out').style.display='block';
+  document.getElementById('outbox').value=s;
+  L('--- تم. انسخ النتيجة والصقها في js/app.js ---');
+}
+function copyOut(){var t=document.getElementById('outbox');t.select();document.execCommand('copy');L('تم النسخ');}
+function run2(){
+  var s=document.getElementById('in2').value; if(!s){L('فارغ');return;} log.textContent='';
+  s=rep(s,"const fs = Math.max(14, Math.round(c.height * 0.032));","const fs = Math.max(18, Math.round(c.height * 0.045));","logo-size");
+  s=rep(s,"const lh = Math.round(fs * 1.35);","const lh = Math.round(fs * 1.45);","logo-height");
+  document.getElementById('out').style.display='block';
+  document.getElementById('outbox').value=s;
+  L('--- تم media.js. انسخ النتيجة ---');
+}
+function copyOut2(){var t=document.getElementById('outbox');t.select();document.execCommand('copy');L('تم النسخ');}
+</script></body></html>
