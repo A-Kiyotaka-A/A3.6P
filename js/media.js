@@ -23,7 +23,6 @@ window.A36 = window.A36 || {};
     });
   }
 
-  /* Draw the flush bottom-right jet-black badge with logo + wordmark in the active accent. */
   async function stamp(source) {
     let im;
     try { im = await loadImg(source, true); }
