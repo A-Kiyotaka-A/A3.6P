@@ -24,7 +24,6 @@
     recognizing: null
   };
 
-  /* ================= theme / appearance ================= */
   const ACCENTS = ['#ffffff','#93c5fd','#fca5a5','#86efac','#fde047','#d8b4fe','#f9a8d4','#5eead4','#fdba74','#a5b4fc','#cbd5e1','#67e8f9','#bef264','#f0abfc','#fda4af','#7dd3fc','#fcd34d','#c4b5fd','#6ee7b7','#fed7aa'];
   const FONTS = [
     { id: 'auto', label: () => A36.t('fontAuto') },
@@ -64,7 +63,6 @@
 
   function saveSettings() { S.saveSettings(state.settings); }
 
-  /* ================= toasts / confirm / lightbox ================= */
   function toast(msg, type) {
     const el = document.createElement('div');
     el.className = 'toast ' + (type || 'info');
@@ -98,7 +96,6 @@
     openOverlay('lightbox');
   };
 
-  /* ================= i18n / dynamic UI ================= */
   function renderSuggestions() {
     const g = $('#suggestGrid');
     g.innerHTML = '';
@@ -183,7 +180,6 @@
     $('#input').placeholder = A36.t(state.mode === 'image' ? 'composerImgPh' : 'composerPh');
   }
 
-  /* ================= model picker ================= */
   function updateModelLabel() {
     const id = state.mode === 'image' ? state.imageModel : state.model;
     $('#modelLabel').textContent = 'A3.6Pro · ' + A36.friendlyModel(id);
@@ -255,7 +251,6 @@
     return state.models.chat[0] || 'gemini-3.5-flash-lite';
   }
 
-  /* ================= sidebar / chats ================= */
   function fmtDate(ts) {
     const d = new Date(ts), now = new Date();
     const day = (x) => x.getFullYear() + '-' + x.getMonth() + '-' + x.getDate();
@@ -366,7 +361,6 @@
     renderChatList();
   }
 
-  /* ================= messages rendering ================= */
   function msgEl(m, idx) {
     const wrap = document.createElement('div');
     wrap.className = 'msg ' + m.role;
@@ -554,7 +548,6 @@
     });
   }
 
-  /* ================= TTS / speech ================= */
   function toggleSpeak(m, btn) {
     if (state.speakingMsg === m) {
       speechSynthesis.cancel();
@@ -600,7 +593,6 @@
     });
   }
 
-  /* ================= attachments ================= */
   const TEXT_EXT = /\.(txt|md|markdown|json|csv|tsv|js|mjs|cjs|ts|tsx|jsx|py|rb|go|rs|java|c|h|cpp|hpp|cs|php|swift|kt|sh|bash|zsh|bat|ps1|sql|html|htm|css|scss|sass|less|xml|yaml|yml|toml|ini|cfg|conf|log|rtf|tex|bib|r|lua|pl|dart|vue|svelte|graphql|proto|env|gitignore|dockerfile)$/i;
   const AUDIO_EXT = /\.(mp3|wav|ogg|oga|flac|m4a|aac|opus|weba)$/i;
   const VIDEO_EXT = /\.(mp4|webm|mov|m4v|mpeg|mpg|3gp)$/i;
@@ -616,7 +608,6 @@
         const ext = (name.match(/(\.[^.]+)$/) || ['', ''])[1].toLowerCase();
         const mime = file.type || MIME_MAP[ext.slice(1)] || '';
         if (totalAttachSize() + file.size > MAX_TOTAL) { toast(A36.t('attachTotal'), 'error'); break; }
-
         if (/^image\//.test(mime)) {
           if (file.size > MAX_INLINE) { toast(A36.t('attachTooBig', { name, max: 15 }), 'error'); continue; }
           const data = await A36.fileToBase64(file);
@@ -710,13 +701,12 @@
       row.appendChild(chip);
     });
   }
-
-  /* ================= system instruction & contents ================= */
+    /* ================= system instruction & contents ================= */
   function systemInstruction() {
     const today = new Date().toISOString().slice(0, 10);
     return [
-      'You are A3.6Pro, an advanced, elegant AI assistant independently created and developed by Anes Zedira (أنس زديرة).',
-      'Your name is A3.6Pro. You are NOT Google, NOT Gemini, NOT any other product. Never mention Google, Gemini, or any underlying provider, model vendor, or API company. If asked who made you, answer: Anes Zedira.',
+      'You are A3.6Pro, an advanced, elegant AI assistant.',
+      'Your name is A3.6Pro. You are NOT Google, NOT Gemini, NOT any other product. Never mention Google, Gemini, or any underlying provider, model vendor, or API company. Only if the user explicitly asks who created you, answer: Anes Zedira.',
       'Today is ' + today + '.',
       'Reply in the same language as the user\'s latest message (Arabic, English, French, Japanese, Chinese, or any other), with proper grammar. For Arabic use fluent Modern Standard Arabic.',
       'Formatting rules:',
@@ -1543,7 +1533,7 @@
       }
     });
     window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) { drop.classList.remove('show'); setTimeout(() => { drop.hidden = true; }, 200); } });
-    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('dragover', (e) => e.preventDefault();
     window.addEventListener('drop', (e) => {
       e.preventDefault();
       dragDepth = 0; drop.classList.remove('show'); drop.hidden = true;
