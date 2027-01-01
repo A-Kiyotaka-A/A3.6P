@@ -5,6 +5,7 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const S = A36.Store;
   let lastImageAt = 0; const IMAGE_COOLDOWN = 45000;
+  let lastImageAt = 0; const IMAGE_COOLDOWN = 45000;
 
   const state = {
     settings: S.settings(),
@@ -930,6 +931,18 @@
           const m = { role: 'model', text: '', error: msg, ts: Date.now() };
           state.chat.messages.push(m); el.replaceWith(msgEl(m, state.chat.messages.length - 1)); persistChat();
         }
+      } else if (!retried && (e.code === 429 || e.code === 403)) {
+        const alts = state.models.chat.filter((m) => m !== state.model && !A36.Config.isLocked(m));
+        if (alts.length) {
+          state.model = alts[0]; S.setLastModel(state.model);
+          updateModelLabel(); renderModelMenu(); el.remove();
+          toast(A36.t('rateLimitAlt'), 'info');
+          next = () => runChat(key, true);
+        } else {
+          const msg = friendlyError(e);
+          const m = { role: 'model', text: '', error: msg, ts: Date.now() };
+          state.chat.messages.push(m); el.replaceWith(msgEl(m, state.chat.messages.length - 1)); persistChat();
+        }
       } else {
         const msg = e.code === 'EMPTY' ? A36.t('emptyResponse') : friendlyError(e);
         const m = { role: 'model', text: '', error: msg, ts: Date.now() };
@@ -1121,6 +1134,7 @@
       }
       lastImageAt = Date.now();
       lastImageAt = Date.now();
+      lastImageAt = Date.now();
       await stampImages(res.images);
       const m = { role: 'model', text: res.text || '', images: res.images, ts: Date.now() };
       state.chat.messages.push(m);
@@ -1157,6 +1171,7 @@
     try {
       const res = await A36.API.generate(key, model, body, state.abort.signal);
       if (!res.images.length && !res.text) throw Object.assign(new Error('empty'), { code: 'EMPTY' });
+      lastImageAt = Date.now();
       lastImageAt = Date.now();
       await stampImages(res.images);
       const m = { role: 'model', text: res.text || '', images: res.images, ts: Date.now() };
@@ -1200,6 +1215,7 @@
     setStreaming(true);
     try {
       const res = await A36.API.generate(key, model, body, state.abort.signal);
+      lastImageAt = Date.now();
       lastImageAt = Date.now();
       await stampImages(res.images);
       const m = { role: 'model', text: res.text || '', images: res.images, ts: Date.now() };
